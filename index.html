@@ -4,38 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
-<title>Team Meal Splitter</title>
+<title>Meal Bill Splitter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 /* Layout: setup (rates, people, items) on the left, amounts and group chat message on the right; one column on phones. */
+/* Colours from andersonso.com (src/styles/global.css). The brand is light only, so there is no dark theme. */
 :root {
-  --bg: #F3F5F3;
+  color-scheme: light;
+  --bg: #FAF7F2;
   --surface: #FFFFFF;
-  --ink: #18221F;
-  --muted: #5A6862;
-  --line: #DCE3DF;
-  --accent: #0E7C6B;
+  --ink: #1A1A1A;
+  --muted: #6B6862;
+  --line: #E8E1D6;
+  --accent: #1F5FD6;
   --accent-ink: #FFFFFF;
-  --accent-soft: #DDF1EC;
+  --accent-soft: #E6EFFF;
   --warn: #9A5B00;
   --warn-soft: #FFF1D6;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0E1412; --surface: #151E1B; --ink: #E6EEEA; --muted: #97A8A0; --line: #27332E;
-    --accent: #46C9B2; --accent-ink: #06201B; --accent-soft: #15332D; --warn: #F2B04E; --warn-soft: #352A12;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0E1412; --surface: #151E1B; --ink: #E6EEEA; --muted: #97A8A0; --line: #27332E;
-  --accent: #46C9B2; --accent-ink: #06201B; --accent-soft: #15332D; --warn: #F2B04E; --warn-soft: #352A12;
-  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -67,7 +57,7 @@ input, textarea {
   font: inherit; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; width: 100%;
 }
-input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input:focus-visible, textarea:focus-visible, button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
@@ -81,8 +71,6 @@ input:focus-visible, textarea:focus-visible, button:focus-visible {
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn.small { padding: 6px 10px; font-size: 13px; }
-.only-narrow { display: inline-block; }
-@media (min-width: 1000px) { .only-narrow { display: none; } }
 .link {
   font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 2px 4px;
   cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
@@ -163,7 +151,10 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
 .bd { display: none; }
 .show-bd .bd { display: table-cell; }
 
-.check { display: grid; gap: 10px; margin-top: 14px; }
+.check { display: grid; gap: 10px; margin-bottom: 14px; }
+.rates-line { font-size: 13px; color: var(--muted); margin: -4px 0 12px; }
+.rates-line b { color: var(--ink); font-weight: 600; }
+.empty { color: var(--muted); font-size: 14px; margin: 4px 0; }
 .status { display: grid; gap: 10px; }
 .check .field { max-width: 240px; }
 .check label, .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
@@ -171,6 +162,32 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
 .pill b { font-weight: 700; color: var(--accent); }
 .pill.warn { background: var(--warn-soft); border: 1px solid var(--warn); }
 .pill.warn b { color: var(--warn); }
+.pill.info { background: var(--bg); color: var(--ink); }
+.pill.info b { color: var(--muted); }
+
+/* Phones: the running total stays in reach while ticking, and hides when the amounts are on screen or a field is being typed in. */
+.totbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(0, 0, 0, .08);
+}
+.totbar-sum { display: grid; line-height: 1.2; min-width: 0; }
+.totbar-label { font-size: 12px; color: var(--muted); }
+.totbar-sum strong { font: 600 18px/1.25 var(--font-mono); font-variant-numeric: tabular-nums; }
+.totbar-note { font-size: 12px; color: var(--muted); }
+.totbar-note.warn { color: var(--warn); font-weight: 600; }
+body.bar-on { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1000px) { .totbar { display: none !important; } body.bar-on { padding-bottom: 48px; } }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 14px; border-radius: 10px; font-size: 14px;
+  background: var(--ink); color: var(--bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .22);
+}
+.toast .btn { background: transparent; color: var(--bg); border-color: currentColor; }
+body.bar-on .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
 .fields { display: grid; gap: 10px; margin-bottom: 12px; }
 #message { font: 13.5px/1.5 var(--font-mono); resize: vertical; min-height: 120px; }
@@ -186,7 +203,7 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
 
 <div class="wrap">
   <header>
-    <h1>Team Meal Splitter</h1>
+    <h1>Meal Bill Splitter</h1>
     <p class="sub">Tick who shared each dish. VAT, Local F&amp;B Tax, discount and service charge are worked out for each person, and the group chat message and a PDF report are ready to take away.</p>
   </header>
 
@@ -216,14 +233,13 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
         <div class="panel-head">
           <h2>What was ordered</h2>
           <div class="actions">
-            <button type="button" class="btn small only-narrow" data-act="jump">See amounts</button>
             <button type="button" class="btn small" data-act="new-bill">Start new bill</button>
             <button type="button" class="btn small primary" data-act="add-item">Add item</button>
           </div>
         </div>
         <div class="photo" id="photo" hidden>
           <div class="photo-title" id="photo-title">Fill from a receipt photo</div>
-          <p class="hint" id="photo-hint">Claude reads the items, prices and rates from the photo and replaces the items below. For a long receipt, add several photos of it. The photo is sent to Claude when you tap Read photo, and this page does not keep it.</p>
+          <p class="hint" id="photo-hint">Claude reads the items, prices and rates from the photo and replaces the items below (you can undo it). For a long receipt, add several photos of it. The photo is sent to Claude when you tap Read photo, and this page does not keep it.</p>
           <div class="photo-row">
             <input type="file" id="photo-file" multiple aria-label="Receipt photos">
             <button type="button" class="btn small primary" id="photo-read" disabled>Read photo</button>
@@ -235,7 +251,7 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
         <details class="paste" id="paste">
           <summary>Paste a result from another AI</summary>
           <div class="stack">
-            <p class="hint">Use any AI chat that can read photos. Copy the prompt, paste it into the chat with your receipt photo, then paste the AI's answer below.</p>
+            <p class="hint">Use any AI chat that can read photos. Copy the prompt, paste it into the chat with your receipt photo, then paste the AI's answer below. It replaces the items on this page; you can undo it.</p>
             <div class="photo-row"><button type="button" class="btn small" id="paste-copy">Copy the prompt</button></div>
             <textarea id="paste-prompt" readonly hidden aria-label="Prompt to paste into an AI chat"></textarea>
             <textarea id="paste-text" placeholder="Paste the AI's answer here. It starts with {" aria-label="Answer pasted from an AI"></textarea>
@@ -261,22 +277,24 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
             <button type="button" class="btn small" id="pdf">Download PDF report</button>
           </div>
         </div>
+        <p class="rates-line" id="rates-line"></p>
         <div id="pdf-status" class="pdf-status" role="status" aria-live="polite"></div>
-        <div class="tablewrap" id="table"></div>
         <div class="check">
           <div class="field">
-            <label for="receipt">Receipt grand total (optional)</label>
-            <input id="receipt" inputmode="decimal" placeholder="Type it to double-check" autocomplete="off">
+            <label for="receipt">Receipt grand total</label>
+            <input id="receipt" inputmode="decimal" placeholder="As printed, e.g. 1,988.16" autocomplete="off">
           </div>
           <div id="status" class="status"></div>
         </div>
+        <div class="tablewrap" id="table"></div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="message-panel">
         <div class="panel-head"><h2>Message for the group chat</h2></div>
         <div class="fields">
           <div class="field"><label for="occasion">Occasion</label><input id="occasion" maxlength="60" autocomplete="off"></div>
           <div class="field"><label for="note">Extra line (optional)</label><input id="note" maxlength="140" placeholder="e.g. Send to the payer by Friday" autocomplete="off"></div>
+          <label class="toggle"><input type="checkbox" id="dishes"> List each person's dishes</label>
         </div>
         <textarea id="message" readonly aria-label="Message for the group chat"></textarea>
         <div class="copy-row">
@@ -290,9 +308,28 @@ tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-we
   <p class="foot" id="foot">Names and amounts stay in this browser. A receipt photo goes to Claude only when you tap Read photo, and this page does not keep it.</p>
 </div>
 
+<div class="totbar" id="totbar" hidden>
+  <div class="totbar-sum">
+    <span class="totbar-label">Total due</span>
+    <strong id="totbar-total">0.00</strong>
+    <span class="totbar-note" id="totbar-note"></span>
+  </div>
+  <button type="button" class="btn primary" data-act="jump">See amounts</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toast-text"></span>
+  <button type="button" class="btn small" id="toast-undo">Undo</button>
+</div>
+
 <script>
 // ==CALC-START==
-function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) && n >= 0 ? n : 0; }
+// Accepts what people type off a receipt: "₱1,234.50", "P150", "PHP 99", "1 234.50".
+function cleanNum(v) {
+  return String(v == null ? '' : v).replace(/₱/g, '').replace(/^\s*(?:php|p)\.?\s*(?=[\d.])/i, '').replace(/\s*php\s*$/i, '').replace(/[,\s]/g, '');
+}
+function num(v) { var n = parseFloat(cleanNum(v)); return isFinite(n) && n >= 0 ? n : 0; }
+// True when something was typed but it is not a plain amount (letters, a minus sign, two dots...).
+function badNum(v) { var t = cleanNum(v); return t !== '' && !/^(\d+\.?\d*|\.\d+)$/.test(t); }
 function toCents(v) { return Math.round(num(v) * 100); }
 function r2(x) { return Math.round((x + 1e-9) * 100) / 100; }
 // Same step-by-step rounding as the spreadsheet: ex VAT, discount on that, net, then VAT, local F&B tax and service charge, each on net.
@@ -310,8 +347,9 @@ function computeBill(st) {
   var disc = num(st.rates.disc), vat = num(st.rates.vat), sc = num(st.rates.sc), fb = num(st.rates.fb);
   var gross = {};
   st.people.forEach(function (p) { gross[p.id] = 0; });
-  var unassigned = [], each = {}, itemsCents = 0, allCents = 0;
+  var unassigned = [], unreadable = [], each = {}, itemsCents = 0, allCents = 0;
   st.items.forEach(function (it) {
+    if (badNum(it.price)) { unreadable.push(it.id); return; }
     var cents = toCents(it.price);
     if (!cents) return;
     allCents += cents;
@@ -326,7 +364,7 @@ function computeBill(st) {
   var sum = { gross: 0, ex: 0, d: 0, net: 0, v: 0, f: 0, s: 0, total: 0 };
   rows.forEach(function (r) { Object.keys(sum).forEach(function (k) { sum[k] = r2(sum[k] + r[k]); }); });
   var whole = chain(itemsCents / 100, disc, vat, sc, fb);
-  return { rows: rows, sum: sum, whole: whole, unassigned: unassigned, each: each, itemsCents: itemsCents, allCents: allCents, disc: disc, vat: vat, sc: sc, fb: fb };
+  return { rows: rows, sum: sum, whole: whole, unassigned: unassigned, unreadable: unreadable, each: each, itemsCents: itemsCents, allCents: allCents, disc: disc, vat: vat, sc: sc, fb: fb };
 }
 // Many receipts print amounts, not percentages. Work the rate out from the printed amount, but only when it lands on a
 // round rate (a multiple of 0.25), so a misread amount is left alone instead of guessed at.
@@ -546,7 +584,7 @@ function buildPdf(rep) {
   drawTable(ic, irow);
   pages.forEach(function (p, i) {
     ops = p;
-    txt(M, 20, 'Team Meal Splitter', 8, false, MUTED);
+    txt(M, 20, 'Meal Bill Splitter', 8, false, MUTED);
     txt(W - M, 20, 'Page ' + (i + 1) + ' of ' + pages.length, 8, false, MUTED, true);
   });
   var objs = [null], kids = [];
@@ -555,7 +593,7 @@ function buildPdf(rep) {
   objs[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
   objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-  objs[5] = '<< /Title (' + pdfEsc(pdfClean(rep.title)) + ') /Producer (Team Meal Splitter) >>';
+  objs[5] = '<< /Title (' + pdfEsc(pdfClean(rep.title)) + ') /Producer (Meal Bill Splitter) >>';
   pages.forEach(function (p, i) {
     var content = p.join('\n');
     objs[6 + 2 * i] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (7 + 2 * i) + ' 0 R >>';
@@ -584,11 +622,13 @@ function buildPdf(rep) {
   function rate(n) { return String(+n.toFixed(2)); }
 
   function exampleState() {
-    var people = ['Person A', 'Person B', 'Person C', 'Person D', 'Person E', 'Person F'].map(function (n) { return { id: nid(), name: n }; });
+    // ex: a placeholder person, dropped when a real bill starts unless it was renamed.
+    var people = ['Person A', 'Person B', 'Person C', 'Person D', 'Person E', 'Person F'].map(function (n) { return { id: nid(), name: n, ex: true }; });
     var P = function (i) { return people[i].id; };
     return {
-      example: true, occasion: 'Team lunch', receiptTotal: '', note: '', breakdown: false,
-      rates: { disc: '15', vat: '12', fb: '0', sc: '8.5' },
+      example: true, occasion: 'Lunch', receiptTotal: '', note: '', breakdown: false, dishes: false,
+      // exRates: the example's rates, swapped for a typical receipt's when a real bill starts unless a rate was edited.
+      rates: { disc: '15', vat: '12', fb: '0', sc: '8.5' }, exRates: true,
       people: people,
       items: [
         { id: nid(), name: 'The basic', price: '758.44', who: [P(0), P(1)] },
@@ -620,6 +660,14 @@ function buildPdf(rep) {
     save();
   }
   function blankItem() { return { id: nid(), name: '', price: '', who: [] }; }
+  // A typical receipt: no discount, 12% VAT, 0.5% Local F&B Tax, 10% service charge.
+  var TYPICAL_RATES = { disc: '0', vat: '12', fb: '0.5', sc: '10' };
+  function clearExample() {
+    state.people = state.people.filter(function (p) { return !p.ex; });
+    state.items.forEach(function (x) { x.who = x.who.filter(function (w) { return state.people.some(function (p) { return p.id === w; }); }); });
+    if (state.exRates) { state.rates = Object.assign({}, TYPICAL_RATES); state.exRates = false; }
+    state.example = false;
+  }
 
   function renderRates() {
     ['disc', 'vat', 'fb', 'sc'].forEach(function (k) { $('rate-' + k).value = state.rates[k]; });
@@ -666,12 +714,17 @@ function buildPdf(rep) {
   // The checks under the amounts table, as plain text. Used for the on-screen notes and the PDF report.
   function statusItems(c) {
     var out = [];
-    if (c.unassigned.length) {
-      var names = c.unassigned.map(function (id) {
+    function itemNames(ids) {
+      return ids.map(function (id) {
         var it = state.items.filter(function (x) { return x.id === id; })[0];
         return (it && it.name) || 'an unnamed item';
       }).join(', ');
-      out.push({ warn: true, text: 'Nobody is ticked for ' + names + ', so it is left out of the amounts.' });
+    }
+    if (c.unreadable.length) {
+      out.push({ warn: true, text: 'The price of ' + itemNames(c.unreadable) + ' can’t be read, so it is left out of the amounts. Type digits only, like 150 or 1,234.50.' });
+    }
+    if (c.unassigned.length) {
+      out.push({ warn: true, text: 'Nobody is ticked for ' + itemNames(c.unassigned) + ', so it is left out of the amounts.' });
     }
     var rc = toCents(state.receiptTotal);
     var refCents = rc || Math.round(c.whole.total * 100);
@@ -679,6 +732,12 @@ function buildPdf(rep) {
     var diff = refCents - collCents;
     var refName = rc ? 'receipt total' : 'whole-bill calculation';
     if (!collCents) return out;
+    // Without the receipt's own total, the only comparison is this page against itself, so it is not shown as a pass.
+    if (!rc && Math.abs(diff) <= Math.max(5, state.people.length)) {
+      out.push({ warn: false, info: true, text: 'Not checked against the receipt yet. Type its grand total above to check these amounts.' +
+        (diff ? ' Rounding to the cent leaves ' + fmt(Math.abs(diff) / 100) + (diff > 0 ? ' short' : ' over') + ', which the person paying covers.' : '') });
+      return out;
+    }
     if (diff === 0) {
       out.push({ warn: false, text: 'Collected ' + fmt(collCents / 100) + ' matches the ' + refName + '.' });
     } else if (Math.abs(diff) <= Math.max(5, state.people.length)) {
@@ -689,14 +748,14 @@ function buildPdf(rep) {
     return out;
   }
   function statusHtml(c) {
-    return statusItems(c).map(function (n) { return '<div class="pill' + (n.warn ? ' warn' : '') + '"><b>' + (n.warn ? '!' : '✓') + '</b><span>' + esc(n.text) + '</span></div>'; }).join('');
+    return statusItems(c).map(function (n) { return '<div class="pill' + (n.warn ? ' warn' : n.info ? ' info' : '') + '"><b>' + (n.warn ? '!' : n.info ? 'i' : '✓') + '</b><span>' + esc(n.text) + '</span></div>'; }).join('');
   }
 
   // ---- PDF report: full breakdown per person, then every item and who shared it. ----
   function reportData() {
     var c = computeBill(state);
     var dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    var occasion = (state.occasion || '').trim() || 'Team meal';
+    var occasion = (state.occasion || '').trim() || 'Meal';
     var rates = [];
     if (c.disc > 0) rates.push('Discount ' + rate(c.disc) + '%');
     rates.push('VAT ' + rate(c.vat) + '%');
@@ -722,7 +781,7 @@ function buildPdf(rep) {
       items.push([it.name || '(no name)', fmt(cents / 100), who.length ? who.join(', ') : 'Nobody ticked, left out of the amounts', e ? (e.k > 1 ? fmt(e.cents / 100) + ' each' : fmt(e.cents / 100)) : '']);
     });
     var rc = toCents(state.receiptTotal);
-    var notes = statusItems(c);
+    var notes = statusItems(c).filter(function (n) { return !n.info; });
     if (rc) notes.unshift({ warn: false, text: 'Receipt grand total entered: ' + fmt(rc / 100) + '. Items total as printed (VAT included): ' + fmt(c.allCents / 100) + '.' });
     else notes.unshift({ warn: false, text: 'Items total as printed (VAT included): ' + fmt(c.allCents / 100) + '. No receipt total was entered.' });
     var slug = occasion.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'meal';
@@ -735,7 +794,7 @@ function buildPdf(rep) {
         rows: c.rows.map(function (r) { return [r.p.name || '(no name)'].concat(cols.map(function (k) { return fmt(r[k[0]]); })); }),
         total: ['Total'].concat(cols.map(function (k) { return fmt(c.sum[k[0]]); }))
       },
-      items: { rows: items }, notes: notes, file: 'team-meal-' + slug + '-' + iso + '.pdf'
+      items: { rows: items }, notes: notes, file: 'meal-bill-' + slug + '-' + iso + '.pdf'
     };
   }
   // On claude.ai the page may not start downloads itself: it asks the viewer's app to save the file instead.
@@ -772,7 +831,7 @@ function buildPdf(rep) {
 
   function buildMessage(c) {
     var dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    var lines = [(state.occasion || 'Team meal') + ', ' + dateStr];
+    var lines = [(state.occasion || 'Meal') + ', ' + dateStr];
     var parts = [], incl = [];
     if (c.vat > 0) incl.push(rate(c.vat) + '% VAT');
     if (c.fb > 0) incl.push(rate(c.fb) + '% Local F&B Tax');
@@ -781,8 +840,20 @@ function buildPdf(rep) {
     if (c.disc > 0) parts.push((parts.length ? 'less ' : 'Less ') + rate(c.disc) + '% discount');
     if (parts.length) lines.push(parts.join(', '));
     lines.push('');
-    c.rows.forEach(function (r) { if (r.total > 0) lines.push((r.p.name || '(no name)') + ': ' + fmt(r.total)); });
-    lines.push('Total: ' + fmt(c.sum.total));
+    c.rows.forEach(function (r) {
+      if (!(r.total > 0)) return;
+      var line = (r.p.name || '(no name)') + ': ₱' + fmt(r.total);
+      if (state.dishes) {
+        // What each person is paying for, so they can check their own share: shared dishes show the split, like "(1/2)".
+        var mine = state.items.filter(function (it) { return c.each[it.id] && it.who.indexOf(r.p.id) !== -1; }).map(function (it) {
+          var k = c.each[it.id].k;
+          return (it.name.trim() || 'an unnamed item') + (k > 1 ? ' (1/' + k + ')' : '');
+        });
+        if (mine.length) line += ' for ' + mine.join(', ');
+      }
+      lines.push(line);
+    });
+    lines.push('Total: ₱' + fmt(c.sum.total));
     if (state.note && state.note.trim()) { lines.push(''); lines.push(state.note.trim()); }
     return lines;
   }
@@ -792,15 +863,26 @@ function buildPdf(rep) {
     state.items.forEach(function (it) {
       var el = document.querySelector('[data-item="' + it.id + '"]');
       if (!el) return;
-      var bad = c.unassigned.indexOf(it.id) !== -1;
+      var unread = c.unreadable.indexOf(it.id) !== -1, bad = unread || c.unassigned.indexOf(it.id) !== -1;
       el.classList.toggle('warn', bad);
       var e = c.each[it.id], note = el.querySelector('[data-note]');
-      note.textContent = bad ? 'Tick who shared this, or it is left out.' :
+      note.textContent = unread ? 'This price can’t be read, so it is left out. Type digits only, like 150 or 1,234.50.' :
+        bad ? 'Tick who shared this, or it is left out.' :
         (e && e.k > 1 ? e.k + ' sharing, ' + fmt(e.cents / 100) + ' each' + (e.extra ? ' (the first ' + e.extra + ' pay 0.01 more)' : '') : '');
       note.hidden = !note.textContent;
     });
     $('items-total').textContent = fmt(c.allCents / 100);
-    $('table').innerHTML = tableHtml(c);
+    var rl = [];
+    if (c.disc > 0) rl.push('<b>Discount ' + rate(c.disc) + '%</b>');
+    rl.push('VAT ' + rate(c.vat) + '%');
+    if (c.fb > 0) rl.push('Local F&amp;B Tax ' + rate(c.fb) + '%');
+    rl.push(c.sc > 0 ? 'Service charge ' + rate(c.sc) + '%' : 'No service charge');
+    $('rates-line').innerHTML = 'Rates used: ' + rl.join(' · ');
+    $('table').innerHTML = state.people.length ? tableHtml(c) : '<p class="empty">Add the people who ate, then tick who shared each dish. Each person’s amount shows here.</p>';
+    var flagged = c.unassigned.length + c.unreadable.length;
+    $('totbar-total').textContent = fmt(c.sum.total);
+    $('totbar-note').textContent = flagged ? flagged + ' item' + (flagged === 1 ? '' : 's') + ' left out, check them' : state.people.length + (state.people.length === 1 ? ' person' : ' people');
+    $('totbar-note').classList.toggle('warn', !!flagged);
     $('table').classList.toggle('show-bd', !!state.breakdown);
     $('status').innerHTML = statusHtml(c);
     var lines = buildMessage(c);
@@ -814,6 +896,7 @@ function buildPdf(rep) {
     $('note').value = state.note || '';
     $('receipt').value = state.receiptTotal || '';
     $('bd').checked = !!state.breakdown;
+    $('dishes').checked = !!state.dishes;
     $('example-note').hidden = !state.example;
     renderResults();
   }
@@ -841,11 +924,11 @@ function buildPdf(rep) {
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (t.hasAttribute('data-rate')) {
-      state.rates[t.getAttribute('data-rate')] = t.value; touch(); renderResults();
+      state.rates[t.getAttribute('data-rate')] = t.value; state.exRates = false; touch(); renderResults();
     } else if (t.classList.contains('p-name')) {
       var p = state.people.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0];
       if (!p) return;
-      p.name = t.value; touch();
+      p.name = t.value; delete p.ex; touch();
       document.querySelectorAll('.chip[data-pid="' + p.id + '"]').forEach(function (b) { b.textContent = p.name || '?'; });
       renderResults();
     } else if (t.hasAttribute('data-f')) {
@@ -856,6 +939,7 @@ function buildPdf(rep) {
     else if (t.id === 'occasion') { state.occasion = t.value; touch(); renderResults(); }
     else if (t.id === 'note') { state.note = t.value; touch(); renderResults(); }
     else if (t.id === 'bd') { state.breakdown = t.checked; save(); renderResults(); }
+    else if (t.id === 'dishes') { state.dishes = t.checked; save(); renderResults(); }
   });
 
   document.addEventListener('keydown', function (e) {
@@ -882,24 +966,49 @@ function buildPdf(rep) {
       var f = document.querySelector('[data-item="' + n.id + '"] .i-name'); if (f) f.focus();
     } else if (act === 'rm-item') {
       it = itemOf(b); if (!it) return;
+      var snapI = snapshot();
       state.items = state.items.filter(function (x) { return x !== it; });
       if (!state.items.length) state.items.push(blankItem());
       touch(); renderItems(); renderResults();
+      offerUndo(snapI, 'Removed ' + (it.name.trim() || 'an item') + '.');
     } else if (act === 'add-person') {
       addPerson();
     } else if (act === 'rm-person') {
       if (state.people.length < 2) return;
-      var id = b.getAttribute('data-id');
+      var id = b.getAttribute('data-id'), snapP = snapshot();
+      var gone = state.people.filter(function (p) { return p.id === id; })[0];
+      var ticked = state.items.filter(function (x) { return x.who.indexOf(id) !== -1; }).length;
       state.people = state.people.filter(function (p) { return p.id !== id; });
       state.items.forEach(function (x) { x.who = x.who.filter(function (w) { return w !== id; }); });
       touch(); renderPeople(); renderItems(); renderResults();
+      offerUndo(snapP, 'Removed ' + ((gone && gone.name.trim()) || 'a person') + (ticked ? ' and their ticks on ' + ticked + ' item' + (ticked === 1 ? '' : 's') : '') + '.');
     } else if (act === 'new-bill') {
-      state.items = [blankItem()]; state.receiptTotal = ''; state.note = ''; state.example = false;
-      save(); renderAll();
+      var snapN = snapshot();
+      clearExample();
+      state.items = [blankItem()]; state.receiptTotal = ''; state.note = '';
+      save(); clearImportMsgs(); renderAll();
+      offerUndo(snapN, 'Started a new bill.');
     } else if (act === 'jump') {
       var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       $('results-panel').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
     }
+  });
+
+  // ---- Undo: the last bill-changing action (new bill, an import, removing an item or a person) can be taken back for 10 seconds. ----
+  var undoSnap = null, undoTimer;
+  function snapshot() { return JSON.stringify(state); }
+  function hideToast() { clearTimeout(undoTimer); $('toast').hidden = true; undoSnap = null; }
+  function offerUndo(snap, text) {
+    undoSnap = snap;
+    $('toast').hidden = false;
+    $('toast-text').textContent = text;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideToast, 10000);
+  }
+  function clearImportMsgs() { $('photo-msg').innerHTML = ''; $('paste-msg').innerHTML = ''; }
+  $('toast-undo').addEventListener('click', function () {
+    if (!undoSnap) return;
+    state = JSON.parse(undoSnap);
+    hideToast(); save(); clearImportMsgs(); renderAll();
   });
 
   var copyTimer;
@@ -960,6 +1069,8 @@ function buildPdf(rep) {
       photoMsg(pill('warn', '!', 'No items found. Try a closer, flatter photo with the whole price column in view, or type the items in.'));
       return;
     }
+    var snapR = snapshot(), hadItems = state.items.some(function (x) { return x.name.trim() || x.price.trim(); });
+    clearExample();
     var cents = 0;
     items.forEach(function (it) { cents += toCents(it.price); });
     function numOrNull(v) {
@@ -987,10 +1098,11 @@ function buildPdf(rep) {
     state.items = items; state.example = false;
     save(); renderAll();
     clearThumbs(); $('photo-file').value = '';
+    if (hadItems) offerUndo(snapR, 'Replaced the items with ' + items.length + ' from the receipt.');
 
     var out = [pill('', '✓', 'Read ' + items.length + ' item' + (items.length === 1 ? '' : 's') + ' totalling ' + fmt(cents / 100) + '. Check each price against the receipt, then tick who shared each one.')];
     var rt = toCents(state.receiptTotal) / 100;
-    if (worked.length) out.push(pill('', 'i', 'This receipt prints amounts, not percentages, so the rates were worked out from the amounts: ' + esc(worked.join(', ')) + '. Check them against the receipt.'));
+    if (worked.length) out.push(pill('info', 'i', 'This receipt prints amounts, not percentages, so the rates were worked out from the amounts: ' + esc(worked.join(', ')) + '. Check them against the receipt.'));
     if (rt > 0) {
       var calc = chain(cents / 100, num(state.rates.disc), num(state.rates.vat), num(state.rates.sc), num(state.rates.fb)).total;
       out.push(Math.abs(calc - rt) <= 0.1
@@ -1087,7 +1199,7 @@ function buildPdf(rep) {
   }
   function enableOcr() {
     photoMode = 'ocr';
-    $('photo-hint').textContent = 'The photo is read on this device and is never uploaded. The first read downloads the reader software, which can take a minute. Reading a photo is less accurate than reading by eye, so check every price and rate afterwards.';
+    $('photo-hint').textContent = 'The photo is read on this device and is never uploaded. It replaces the items below; you can undo it. The first read downloads the reader software, which can take a minute. Reading a photo is less accurate than reading by eye, so check every price and rate afterwards.';
     $('photo-file').accept = 'image/*';
     $('foot').textContent = 'Names and amounts stay in this browser. A receipt photo is read on your device and never uploaded. The reader software comes from a public CDN the first time you use it.';
     $('photo').hidden = false;
@@ -1156,7 +1268,31 @@ function buildPdf(rep) {
     } catch (err) { fallback(); }
   });
 
+  // ---- Phone total bar: shown below 1000px, hidden while the amounts are on screen or a field has the keyboard. ----
+  var narrow = window.matchMedia ? window.matchMedia('(max-width: 999px)') : { matches: false };
+  var amountsInView = false, typing = false, TYPE_FIELDS = 'input:not([type="checkbox"]):not([type="file"]), textarea';
+  function updateBar() {
+    var on = narrow.matches && !amountsInView && !typing;
+    $('totbar').hidden = !on;
+    document.body.classList.toggle('bar-on', on);
+  }
+  if ('IntersectionObserver' in window) {
+    var inView = {};
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { inView[en.target.id] = en.isIntersecting; });
+      amountsInView = !!(inView['results-panel'] || inView['message-panel']);
+      updateBar();
+    }, { rootMargin: '0px 0px -96px 0px' });
+    io.observe($('results-panel')); io.observe($('message-panel'));
+  }
+  document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches(TYPE_FIELDS)) { typing = true; updateBar(); } });
+  document.addEventListener('focusout', function () {
+    setTimeout(function () { var a = document.activeElement; typing = !!(a && a.matches && a.matches(TYPE_FIELDS)); updateBar(); }, 0);
+  });
+  if (narrow.addEventListener) narrow.addEventListener('change', updateBar);
+
   renderAll();
+  updateBar();
 })();
 </script>
 
