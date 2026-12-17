@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Team Meal Splitter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: setup (rates, people, items) on the left, amounts and group chat message on the right; one column on phones. */
+:root {
+  --bg: #F3F5F3;
+  --surface: #FFFFFF;
+  --ink: #18221F;
+  --muted: #5A6862;
+  --line: #DCE3DF;
+  --accent: #0E7C6B;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DDF1EC;
+  --warn: #9A5B00;
+  --warn-soft: #FFF1D6;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1412; --surface: #151E1B; --ink: #E6EEEA; --muted: #97A8A0; --line: #27332E;
+    --accent: #46C9B2; --accent-ink: #06201B; --accent-soft: #15332D; --warn: #F2B04E; --warn-soft: #352A12;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1412; --surface: #151E1B; --ink: #E6EEEA; --muted: #97A8A0; --line: #27332E;
+  --accent: #46C9B2; --accent-ink: #06201B; --accent-soft: #15332D; --warn: #F2B04E; --warn-soft: #352A12;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+header { margin-bottom: 18px; }
+h1 { font: 700 28px/1.15 var(--font-head); margin: 0 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { margin: 0; color: var(--muted); max-width: 62ch; }
+h2 { font: 700 16px/1.2 var(--font-head); margin: 0; }
+
+.cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) {
+  .cols { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+}
+.col { display: grid; gap: 16px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
+.panel-head .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+
+input, textarea {
+  font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; width: 100%;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+input:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.num, .i-price, .rate input, #receipt { font-variant-numeric: tabular-nums; }
+
+.btn {
+  font: inherit; font-weight: 600; font-size: 14px; border-radius: 8px; padding: 8px 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.small { padding: 6px 10px; font-size: 13px; }
+.only-narrow { display: inline-block; }
+@media (min-width: 1000px) { .only-narrow { display: none; } }
+.link {
+  font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 2px 4px;
+  cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+.icon-btn {
+  font: inherit; font-size: 18px; line-height: 1; width: 36px; height: 36px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--accent); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
+@media (max-width: 560px) { .rates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rate label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.rate .sfx { position: relative; }
+.rate .sfx input { padding-right: 26px; text-align: right; }
+.rate .sfx span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.person { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 6px; }
+.add-person { display: flex; gap: 8px; }
+
+.items { display: grid; gap: 10px; }
+.item { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; }
+.item.warn { border-color: var(--warn); background: var(--warn-soft); }
+.item-top { display: grid; grid-template-columns: minmax(0, 1fr) 110px 36px; gap: 8px; }
+.i-price { text-align: right; }
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.who-label { font-size: 13px; color: var(--muted); margin-right: 2px; }
+.who-quick { margin-left: auto; display: inline-flex; gap: 2px; }
+.chip {
+  font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+}
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.chip[aria-pressed="true"]::before { content: "\2713\00a0"; color: var(--accent); }
+.item-note { font-size: 13px; color: var(--muted); }
+.item.warn .item-note { color: var(--ink); font-weight: 500; }
+.items-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.items-total span:first-child { color: var(--muted); font-size: 13px; }
+.items-total strong { font: 600 16px var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.example-note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;
+}
+
+.photo { border: 1px dashed var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; display: grid; gap: 10px; }
+.photo-title { font: 700 14px/1.2 var(--font-head); }
+.photo .hint { margin: 0; }
+.photo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.photo input[type="file"] { width: auto; max-width: 100%; padding: 4px; font-size: 13px; }
+.photo input[type="file"]::file-selector-button {
+  font: inherit; font-weight: 600; font-size: 13px; padding: 6px 10px; margin-right: 10px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+details.raw summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+details.paste { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+details.paste summary { cursor: pointer; font: 700 14px var(--font-head); }
+details.paste[open] summary { margin-bottom: 10px; }
+details.paste .stack { display: grid; gap: 10px; }
+details.paste .hint { margin: 0; }
+details.paste textarea { min-height: 96px; resize: vertical; font: 12.5px/1.45 var(--font-mono); }
+details.raw pre { white-space: pre-wrap; margin: 6px 0 0; padding: 8px; max-height: 220px; overflow: auto; font: 12px/1.4 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.thumbs img { height: 56px; width: auto; max-width: 100%; border-radius: 6px; border: 1px solid var(--line); object-fit: cover; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.toggle input { width: auto; accent-color: var(--accent); }
+.tablewrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); font-weight: 500; }
+tbody th { font-weight: 500; }
+.tot { font-weight: 700; }
+tfoot th, tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; font-weight: 700; }
+.bd { display: none; }
+.show-bd .bd { display: table-cell; }
+
+.check { display: grid; gap: 10px; margin-top: 14px; }
+.status { display: grid; gap: 10px; }
+.check .field { max-width: 240px; }
+.check label, .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.pill { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: var(--accent-soft); }
+.pill b { font-weight: 700; color: var(--accent); }
+.pill.warn { background: var(--warn-soft); border: 1px solid var(--warn); }
+.pill.warn b { color: var(--warn); }
+
+.fields { display: grid; gap: 10px; margin-bottom: 12px; }
+#message { font: 13.5px/1.5 var(--font-mono); resize: vertical; min-height: 120px; }
+.copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+#copy-status { font-size: 13px; color: var(--muted); }
+.foot { color: var(--muted); font-size: 13px; margin: 18px 0 0; }
+.pdf-status { font-size: 13px; color: var(--muted); margin: -4px 0 10px; }
+.pdf-status:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) { .btn, .chip, .icon-btn { transition: border-color .15s, background-color .15s; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Team Meal Splitter</h1>
+    <p class="sub">Tick who shared each dish. VAT, Local F&amp;B Tax, discount and service charge are worked out for each person, and the group chat message and a PDF report are ready to take away.</p>
+  </header>
+
+  <div class="cols">
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head"><h2>Rates on the receipt</h2></div>
+        <div class="rates">
+          <div class="rate"><label for="rate-disc">Discount</label><div class="sfx"><input id="rate-disc" data-rate="disc" inputmode="decimal" autocomplete="off"><span>%</span></div></div>
+          <div class="rate"><label for="rate-vat">VAT</label><div class="sfx"><input id="rate-vat" data-rate="vat" inputmode="decimal" autocomplete="off"><span>%</span></div></div>
+          <div class="rate"><label for="rate-fb">Local F&amp;B Tax</label><div class="sfx"><input id="rate-fb" data-rate="fb" inputmode="decimal" autocomplete="off"><span>%</span></div></div>
+          <div class="rate"><label for="rate-sc">Service charge</label><div class="sfx"><input id="rate-sc" data-rate="sc" inputmode="decimal" autocomplete="off"><span>%</span></div></div>
+        </div>
+        <p class="hint">Item prices are entered as printed, VAT included. The discount comes off the VAT-exclusive amount. VAT, Local F&amp;B Tax and service charge are each worked out on what is left, not on top of each other. Same order as the spreadsheet. Set a rate to 0 if the bill has none.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Who is eating</h2></div>
+        <div class="people" id="people"></div>
+        <div class="add-person">
+          <input id="new-person" placeholder="Add a person" maxlength="40" autocomplete="off" aria-label="Name of person to add">
+          <button type="button" class="btn" data-act="add-person">Add</button>
+        </div>
+      </section>
+
+      <section class="panel" id="items-panel">
+        <div class="panel-head">
+          <h2>What was ordered</h2>
+          <div class="actions">
+            <button type="button" class="btn small only-narrow" data-act="jump">See amounts</button>
+            <button type="button" class="btn small" data-act="new-bill">Start new bill</button>
+            <button type="button" class="btn small primary" data-act="add-item">Add item</button>
+          </div>
+        </div>
+        <div class="photo" id="photo" hidden>
+          <div class="photo-title" id="photo-title">Fill from a receipt photo</div>
+          <p class="hint" id="photo-hint">Claude reads the items, prices and rates from the photo and replaces the items below. For a long receipt, add several photos of it. The photo is sent to Claude when you tap Read photo, and this page does not keep it.</p>
+          <div class="photo-row">
+            <input type="file" id="photo-file" multiple aria-label="Receipt photos">
+            <button type="button" class="btn small primary" id="photo-read" disabled>Read photo</button>
+            <button type="button" class="btn small" id="photo-stop" hidden>Stop</button>
+          </div>
+          <div class="thumbs" id="thumbs"></div>
+          <div class="status" id="photo-msg" role="status" aria-live="polite"></div>
+        </div>
+        <details class="paste" id="paste">
+          <summary>Paste a result from another AI</summary>
+          <div class="stack">
+            <p class="hint">Use any AI chat that can read photos. Copy the prompt, paste it into the chat with your receipt photo, then paste the AI's answer below.</p>
+            <div class="photo-row"><button type="button" class="btn small" id="paste-copy">Copy the prompt</button></div>
+            <textarea id="paste-prompt" readonly hidden aria-label="Prompt to paste into an AI chat"></textarea>
+            <textarea id="paste-text" placeholder="Paste the AI's answer here. It starts with {" aria-label="Answer pasted from an AI"></textarea>
+            <div class="photo-row"><button type="button" class="btn small primary" id="paste-go">Fill from pasted answer</button></div>
+            <div class="status" id="paste-msg" role="status" aria-live="polite"></div>
+          </div>
+        </details>
+        <div class="example-note" id="example-note" hidden>
+          <span>This is an example bill. Change anything, or start a new one.</span>
+          <button type="button" class="link" data-act="new-bill">Start new bill</button>
+        </div>
+        <div class="items" id="items"></div>
+        <div class="items-total"><span>Items total, VAT included</span><strong id="items-total">0.00</strong></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel" id="results-panel">
+        <div class="panel-head">
+          <h2>Who pays what</h2>
+          <div class="actions">
+            <label class="toggle"><input type="checkbox" id="bd"> Show full breakdown</label>
+            <button type="button" class="btn small" id="pdf">Download PDF report</button>
+          </div>
+        </div>
+        <div id="pdf-status" class="pdf-status" role="status" aria-live="polite"></div>
+        <div class="tablewrap" id="table"></div>
+        <div class="check">
+          <div class="field">
+            <label for="receipt">Receipt grand total (optional)</label>
+            <input id="receipt" inputmode="decimal" placeholder="Type it to double-check" autocomplete="off">
+          </div>
+          <div id="status" class="status"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Message for the group chat</h2></div>
+        <div class="fields">
+          <div class="field"><label for="occasion">Occasion</label><input id="occasion" maxlength="60" autocomplete="off"></div>
+          <div class="field"><label for="note">Extra line (optional)</label><input id="note" maxlength="140" placeholder="e.g. Send to the payer by Friday" autocomplete="off"></div>
+        </div>
+        <textarea id="message" readonly aria-label="Message for the group chat"></textarea>
+        <div class="copy-row">
+          <button type="button" class="btn primary" id="copy">Copy message</button>
+          <span id="copy-status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <p class="foot" id="foot">Names and amounts stay in this browser. A receipt photo goes to Claude only when you tap Read photo, and this page does not keep it.</p>
+</div>
+
+<script>
+// ==CALC-START==
+function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) && n >= 0 ? n : 0; }
+function toCents(v) { return Math.round(num(v) * 100); }
+function r2(x) { return Math.round((x + 1e-9) * 100) / 100; }
+// Same step-by-step rounding as the spreadsheet: ex VAT, discount on that, net, then VAT, local F&B tax and service charge, each on net.
+function chain(g, disc, vat, sc, fb) {
+  fb = fb || 0;
+  var ex = r2(g / (1 + vat / 100));
+  var d = r2(ex * disc / 100);
+  var net = r2(ex - d);
+  var v = r2(net * vat / 100);
+  var f = r2(net * fb / 100);
+  var s = r2(net * sc / 100);
+  return { gross: g, ex: ex, d: d, net: net, v: v, f: f, s: s, total: r2(net + v + f + s) };
+}
+function computeBill(st) {
+  var disc = num(st.rates.disc), vat = num(st.rates.vat), sc = num(st.rates.sc), fb = num(st.rates.fb);
+  var gross = {};
+  st.people.forEach(function (p) { gross[p.id] = 0; });
+  var unassigned = [], each = {}, itemsCents = 0, allCents = 0;
+  st.items.forEach(function (it) {
+    var cents = toCents(it.price);
+    if (!cents) return;
+    allCents += cents;
+    var who = st.people.filter(function (p) { return it.who.indexOf(p.id) !== -1; });
+    if (!who.length) { unassigned.push(it.id); return; }
+    var k = who.length, base = Math.floor(cents / k), rem = cents - base * k;
+    who.forEach(function (p, i) { gross[p.id] += base + (i < rem ? 1 : 0); });
+    itemsCents += cents;
+    each[it.id] = { k: k, cents: base, extra: rem };
+  });
+  var rows = st.people.map(function (p) { return Object.assign({ p: p }, chain(gross[p.id] / 100, disc, vat, sc, fb)); });
+  var sum = { gross: 0, ex: 0, d: 0, net: 0, v: 0, f: 0, s: 0, total: 0 };
+  rows.forEach(function (r) { Object.keys(sum).forEach(function (k) { sum[k] = r2(sum[k] + r[k]); }); });
+  var whole = chain(itemsCents / 100, disc, vat, sc, fb);
+  return { rows: rows, sum: sum, whole: whole, unassigned: unassigned, each: each, itemsCents: itemsCents, allCents: allCents, disc: disc, vat: vat, sc: sc, fb: fb };
+}
+// Many receipts print amounts, not percentages. Work the rate out from the printed amount, but only when it lands on a
+// round rate (a multiple of 0.25), so a misread amount is left alone instead of guessed at.
+// base = the amount the rate is taken on. The allowed gap is about 8 cents of the printed amount, so a misread digit is rejected.
+function snapRate(x, base) {
+  var s = Math.round(x * 4) / 4, tol = Math.min(0.06, Math.max(0.003, 8 / (base > 0 ? base : 1)));
+  return isFinite(x) && Math.abs(x - s) <= tol ? s : null;
+}
+// g = item total as printed (VAT included), pct = percents the receipt printed (or null), amt = amounts it printed (or null/missing),
+// vat0 = the VAT rate to assume if neither the percent nor the amount gives one. Returns only the rates it could work out.
+function deriveRates(g, pct, amt, vat0) {
+  var out = {}, v = pct.vat, D = amt.discount > 0 ? amt.discount : 0;
+  if (v == null && amt.vat > 0) {
+    var a = amt.vat, r = null;
+    if (amt.subtotal > 0 && amt.subtotal < g && !(D > 0)) r = a / amt.subtotal * 100;
+    else if (D > 0) { var b = g - a - D, q = b * b - 4 * D * a; if (q >= 0) r = (b - Math.sqrt(q)) / (2 * D) * 100; }
+    else if (g > a) r = a / (g - a) * 100;
+    if (r !== null) { r = snapRate(r, g - a); if (r !== null) { v = r; out.vat = r; } }
+  }
+  if (v == null) v = vat0;
+  var ex = g / (1 + v / 100), d = pct.disc;
+  if (d == null && D > 0) { var dd = snapRate(D / ex * 100, ex); if (dd !== null) { d = dd; out.disc = dd; } }
+  var net = d != null ? ex - Math.round(ex * d) / 100 : (D > 0 ? ex - D : ex);
+  if (pct.fb == null && amt.localFbTax > 0) { var f = snapRate(amt.localFbTax / net * 100, net); if (f !== null) out.fb = f; }
+  if (pct.sc == null && amt.serviceCharge > 0) { var s = snapRate(amt.serviceCharge / net * 100, net); if (s !== null) out.sc = s; }
+  return out;
+}
+// Turns receipt text (from OCR) into items and rates, in the same shape the Claude reader returns.
+function money(s) {
+  var neg = /^[-(]/.test(s);
+  var t = String(s).replace(/[()\-\s]/g, '').replace(/[.,](\d{2})$/, '#$1').replace(/[.,]/g, '').replace('#', '.');
+  var n = parseFloat(t);
+  return isFinite(n) ? (neg ? -n : n) : NaN;
+}
+function parseReceiptText(text) {
+  var lines = String(text || '').split(/\r?\n/);
+  var items = [], notes = [], pending = '', total = null;
+  var found = { disc: null, vat: null, fb: null, sc: null }, seen = { disc: false, vat: false, fb: false, sc: false };
+  var amounts = { subtotal: null, discount: null, vat: null, localFbTax: null, serviceCharge: null };
+  lines.forEach(function (rawLine) {
+    var prev = pending; pending = '';
+    var line = rawLine.replace(/₱|\bphp\b|\$/gi, ' ').replace(/\bP(?=\s*\d)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!line) return;
+    var m = line.match(/(?:^|\s)(-?\(?\d[\d,]*[.,]\d{2}\)?)\s*[A-Za-z]{0,2}$/);
+    var label = (m ? line.slice(0, m.index) : line).trim();
+    var low = label.toLowerCase();
+    var pm = label.match(/(\d+(?:[.,]\d+)?)\s*%/);
+    var pct = pm ? parseFloat(pm[1].replace(',', '.')) : null;
+    var priced = !!m || pct !== null;
+    var amtVal = m ? Math.abs(money(m[1])) : null;
+    var hasVat = /\bvat\b|\btax\b|vatable|zero.?rated/.test(low);
+    var isFb = /f\s*&\s*b|\bfnb\b|local\s+(?:f\b|food|tax)|food\s*(?:&|and)\s*bev/.test(low);
+    var isTotTax = /total\s*tax/.test(low);
+    var isSub = /sub\s*-?\s*total/.test(low);
+    var isDisc = /disc|senior|pwd|promo|voucher|coupon/.test(low) || (/\bless\b/.test(low) && !hasVat);
+    var isSc = /service|serv\.?\s*chg|\bs\s*\/\s*c\b|\bsc\b/.test(low);
+    var isTotal = !isSub && !isTotTax && /total|amount due|balance due/.test(low);
+    var isSkip = /\b(cash|change|tender|tendered|card|visa|mastercard|gcash|maya|paid|payment|tip|rounding|bdo|bpi|rcbc|unionbank|metrobank|landbank|eastwest)\b/.test(low);
+    if (isTotTax) return;
+    if (isFb) { if (priced) { seen.fb = true; if (pct !== null && found.fb === null) found.fb = pct; if (amtVal > 0 && amounts.localFbTax === null) amounts.localFbTax = amtVal; } return; }
+    if (isDisc) { if (priced) { seen.disc = true; if (pct !== null && found.disc === null) found.disc = pct; if (amtVal > 0 && amounts.discount === null) amounts.discount = amtVal; } return; }
+    if (isSc) { if (priced) { seen.sc = true; if (pct !== null && found.sc === null) found.sc = pct; if (amtVal > 0 && amounts.serviceCharge === null) amounts.serviceCharge = amtVal; } return; }
+    if (hasVat) { if (priced) { seen.vat = true; if (pct !== null && found.vat === null && !/sales|exempt|zero/.test(low)) found.vat = pct; if (amtVal > 0 && amounts.vat === null && /\bvat\b/.test(low) && !/sales|exempt|zero|vatable/.test(low)) amounts.vat = amtVal; } return; }
+    if (isTotal) { if (m) { var tv = money(m[1]); if (tv > 0) total = tv; } return; }
+    if (isSub || isSkip) return;
+    if (m) {
+      var price = money(m[1]);
+      var name = label.replace(/\s*[({\[]\s*\d{1,3}\s*[xX@]\s*[\d,]*[.,]?\d*\s*[)}\]]?\s*$/, '').replace(/\s+\d+\s*[xX@]\s*\d[\d,]*[.,]\d{2}\s*$/, '').replace(/\s+\d[\d,]*[.,]\d{2}\s*$/, '').replace(/[\s.:_\-]+$/, '').replace(/^[^A-Za-z0-9]+/, '').trim();
+      var lq = label.match(/^(\d{1,2})\s*[xX@]/);
+      var qt = label.match(/\s(\d{1,3})\s*[xX@]\s*\d[\d,]*[.,]\d{2}\s*$/) || label.match(/[({\[]\s*(\d{1,3})\s*[xX@]\s*[\d,]*[.,]?\d*\s*[)}\]]?\s*$/);
+      if (!/[A-Za-z]{2,}/.test(name) && /[A-Za-z]{2,}/.test(prev)) name = (lq && +lq[1] > 1 ? lq[1] + ' x ' : '') + prev;
+      if (/[A-Za-z]{2,}/.test(name) && price > 0) {
+        name = name.replace(/^(\d{1,2})\s*[xX]?\s+(?=[A-Za-z])/, function (all, q) { return +q > 1 ? q + ' x ' : ''; });
+        if (qt && +qt[1] > 1 && !/^\d{1,2} x /.test(name)) name = qt[1] + ' x ' + name;
+        items.push({ name: name.slice(0, 60), price: price });
+      } else if (price !== 0) {
+        notes.push(rawLine.trim());
+      }
+    } else if (/[A-Za-z]{2,}/.test(low)) {
+      pending = label;
+    }
+  });
+  var unclear = notes.length ? 'could not use ' + notes.length + ' line' + (notes.length === 1 ? '' : 's') + ': ' + notes.slice(0, 3).join(' | ') : '';
+  return {
+    items: items,
+    discountPercent: found.disc !== null ? found.disc : (seen.disc ? null : 0),
+    vatPercent: found.vat,
+    localFbTaxPercent: found.fb !== null ? found.fb : (seen.fb ? null : 0),
+    serviceChargePercent: found.sc !== null ? found.sc : (seen.sc ? null : 0),
+    amounts: amounts,
+    receiptTotal: total,
+    unclear: unclear,
+    via: 'ocr'
+  };
+}
+// Shrinks big phone photos, turns them grey and stretches the contrast so the OCR reads them faster and better.
+function prepImage(file) {
+  return new Promise(function (resolve) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight, longSide = Math.max(w, h), k = 1;
+        if (longSide > 2600) k = 2600 / longSide; else if (longSide < 1400) k = Math.min(2, 1400 / longSide);
+        var cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+        var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        var g = c.getContext('2d'); g.drawImage(img, 0, 0, cw, ch);
+        var d = g.getImageData(0, 0, cw, ch), p = d.data, hist = new Uint32Array(256), i, y;
+        for (i = 0; i < p.length; i += 4) { y = ((p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000) | 0; p[i] = y; hist[y]++; }
+        var n = cw * ch, lo = 0, hi = 255, acc = 0;
+        for (i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.02) { lo = i; break; } }
+        acc = 0;
+        for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= n * 0.02) { hi = i; break; } }
+        if (hi - lo < 20) { lo = 0; hi = 255; }
+        var sc = 255 / (hi - lo), v;
+        for (i = 0; i < p.length; i += 4) { v = Math.max(0, Math.min(255, (p[i] - lo) * sc)); p[i] = p[i + 1] = p[i + 2] = v; }
+        g.putImageData(d, 0, 0);
+        c.toBlob(function (b) { resolve(b || file); }, 'image/png');
+      } catch (e) { resolve(file); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+// ---- PDF report: a small hand-made PDF writer (text, lines and shading in standard Helvetica), so no library or download is needed. ----
+var HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015,
+  667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333,
+  556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+function pdfClean(s) {
+  return String(s == null ? '' : s).replace(/[\u2013\u2014\u2212]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, '...').replace(/\u00A0/g, ' ').replace(/[^\x20-\x7E\xA1-\xFF]/g, '?');
+}
+function pdfWidth(s, size) {
+  var w = 0;
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); w += c >= 32 && c <= 126 ? HELV[c - 32] : 556; }
+  return w * size / 1000;
+}
+function pdfEsc(s) {
+  return s.replace(/[\\()]/g, '\\$&').replace(/[\x80-\xFF]/g, function (ch) { return '\\' + ('00' + ch.charCodeAt(0).toString(8)).slice(-3); });
+}
+// rep = { title, sub, ratesLine, method, people: { cols: [{label, right}], rows: [[...]], total: [...] }, items: { rows: [[name, price, sharedBy, each]] }, notes: [{ warn, text }], file }
+function buildPdf(rep) {
+  var W = 842, H = 595, M = 36, pages = [], ops, y;
+  var INK = [0.09, 0.13, 0.12], MUTED = [0.35, 0.41, 0.38], LINE = [0.82, 0.86, 0.84], HEAD = [0.93, 0.95, 0.94], WARN = [0.6, 0.36, 0];
+  function np() { ops = []; pages.push(ops); y = H - M; }
+  function col(c) { return c.map(function (x) { return x.toFixed(3); }).join(' '); }
+  function txt(x, yy, s, size, bold, c, right) {
+    s = pdfClean(s);
+    var xx = right ? x - pdfWidth(s, size) * (bold ? 1.05 : 1) : x;
+    ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + col(c || INK) + ' rg ' + xx.toFixed(2) + ' ' + yy.toFixed(2) + ' Td (' + pdfEsc(s) + ') Tj ET');
+  }
+  function hline(yy, wd, c) { ops.push(col(c) + ' RG ' + wd + ' w ' + M + ' ' + yy.toFixed(2) + ' m ' + (W - M) + ' ' + yy.toFixed(2) + ' l S'); }
+  function fit(s, size, maxW) {
+    s = pdfClean(s);
+    if (pdfWidth(s, size) <= maxW) return s;
+    while (s.length > 1 && pdfWidth(s + '...', size) > maxW) s = s.slice(0, -1);
+    return s + '...';
+  }
+  function wrap(s, size, maxW) {
+    var words = pdfClean(s).split(' '), lines = [], cur = '';
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (cur && pdfWidth(t, size) > maxW) { lines.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+  function drawTable(cols, rows) {
+    var xs = [], x = M;
+    cols.forEach(function (c) { xs.push(x); x += c.w; });
+    function head() {
+      ops.push(col(HEAD) + ' rg ' + M + ' ' + (y - 16).toFixed(2) + ' ' + (W - 2 * M) + ' 18 re f');
+      cols.forEach(function (c, i) { txt(c.right ? xs[i] + c.w - 6 : xs[i] + 6, y - 10, c.label.toUpperCase(), 7.5, true, MUTED, c.right); });
+      y -= 20;
+    }
+    head();
+    rows.forEach(function (r) {
+      var h = r.h || 17;
+      if (y - h < M + 18) { np(); head(); }
+      if (r.total) hline(y + 1, 1.2, INK);
+      cols.forEach(function (c, i) {
+        var cell = r.cells[i];
+        if (Array.isArray(cell)) cell.forEach(function (ln, k) { txt(xs[i] + 6, y - 11 - k * 11, ln, 9, false, INK); });
+        else txt(c.right ? xs[i] + c.w - 6 : xs[i] + 6, y - 11, fit(cell, 9, c.w - 12), 9, !!r.total || !!c.bold, INK, c.right);
+      });
+      y -= h;
+      if (!r.total) hline(y + 0.5, 0.4, LINE);
+    });
+  }
+  np();
+  txt(M, y - 14, rep.title, 20, true, INK); y -= 24;
+  txt(M, y - 8, rep.sub, 10, false, MUTED); y -= 16;
+  txt(M, y - 8, rep.ratesLine, 10, true, INK); y -= 16;
+  wrap(rep.method, 8.5, W - 2 * M).forEach(function (ln) { txt(M, y - 8, ln, 8.5, false, MUTED); y -= 11; });
+  y -= 10;
+  txt(M, y - 10, 'Who pays what', 12, true, INK); y -= 20;
+  var nameW = 150, numW = (W - 2 * M - nameW) / (rep.people.cols.length - 1);
+  var pc = rep.people.cols.map(function (c, i) { return { label: c.label, right: i > 0, w: i === 0 ? nameW : numW, bold: i === rep.people.cols.length - 1 }; });
+  var prow = rep.people.rows.map(function (r) { return { cells: r }; });
+  prow.push({ cells: rep.people.total, total: true });
+  drawTable(pc, prow);
+  y -= 8;
+  rep.notes.forEach(function (n) {
+    wrap((n.warn ? '! ' : '') + n.text, 9, W - 2 * M).forEach(function (ln) {
+      if (y < M + 30) np();
+      txt(M, y - 8, ln, 9, !!n.warn, n.warn ? WARN : MUTED); y -= 12;
+    });
+  });
+  y -= 12;
+  if (y < M + 90) np();
+  txt(M, y - 10, 'Items and who shared them', 12, true, INK); y -= 20;
+  var ic = [{ label: 'Item', w: 230 }, { label: 'Price (as printed)', w: 110, right: true }, { label: 'Shared by', w: 320 }, { label: 'Each', w: 110, right: true }];
+  var irow = rep.items.rows.map(function (r) {
+    var lines = wrap(r[2], 9, ic[2].w - 12);
+    return { cells: [r[0], r[1], lines, r[3]], h: Math.max(17, lines.length * 11 + 6) };
+  });
+  drawTable(ic, irow);
+  pages.forEach(function (p, i) {
+    ops = p;
+    txt(M, 20, 'Team Meal Splitter', 8, false, MUTED);
+    txt(W - M, 20, 'Page ' + (i + 1) + ' of ' + pages.length, 8, false, MUTED, true);
+  });
+  var objs = [null], kids = [];
+  pages.forEach(function (p, i) { kids.push((6 + 2 * i) + ' 0 R'); });
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
+  objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objs[5] = '<< /Title (' + pdfEsc(pdfClean(rep.title)) + ') /Producer (Team Meal Splitter) >>';
+  pages.forEach(function (p, i) {
+    var content = p.join('\n');
+    objs[6 + 2 * i] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (7 + 2 * i) + ' 0 R >>';
+    objs[7 + 2 * i] = '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream';
+  });
+  var out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', offs = [];
+  for (var i = 1; i < objs.length; i++) { offs[i] = out.length; out += i + ' 0 obj\n' + objs[i] + '\nendobj\n'; }
+  var xr = out.length;
+  out += 'xref\n0 ' + objs.length + '\n0000000000 65535 f \n';
+  for (i = 1; i < objs.length; i++) out += ('0000000000' + offs[i]).slice(-10) + ' 00000 n \n';
+  out += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R /Info 5 0 R >>\nstartxref\n' + xr + '\n%%EOF\n';
+  var bytes = new Uint8Array(out.length);
+  for (i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return bytes;
+}
+// ==CALC-END==
+
+(function () {
+  'use strict';
+  var KEY = 'team-meal-splitter-v1';
+  var uid = 0;
+  function nid() { uid += 1; return 'x' + uid + Math.random().toString(36).slice(2, 6); }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function rate(n) { return String(+n.toFixed(2)); }
+
+  function exampleState() {
+    var people = ['Person A', 'Person B', 'Person C', 'Person D', 'Person E', 'Person F'].map(function (n) { return { id: nid(), name: n }; });
+    var P = function (i) { return people[i].id; };
+    return {
+      example: true, occasion: 'Team lunch', receiptTotal: '', note: '', breakdown: false,
+      rates: { disc: '15', vat: '12', fb: '0', sc: '8.5' },
+      people: people,
+      items: [
+        { id: nid(), name: 'The basic', price: '758.44', who: [P(0), P(1)] },
+        { id: nid(), name: 'Meathead ala carte', price: '274.19', who: [P(2)] },
+        { id: nid(), name: 'Truffle parmesan', price: '255.60', who: [P(2), P(3)] },
+        { id: nid(), name: 'Cheeseburger ala carte', price: '274.19', who: [P(3)] },
+        { id: nid(), name: 'Onion rings solo', price: '176.60', who: [P(4)] },
+        { id: nid(), name: 'Heavy duty', price: '435.00', who: [P(5)] }
+      ]
+    };
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && Array.isArray(s.people) && Array.isArray(s.items) && s.rates && s.items.length) {
+          if (s.rates.fb == null) s.rates.fb = '0';
+          return s;
+        }
+      }
+    } catch (e) { /* storage unavailable: fall back to the example */ }
+    return exampleState();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+  var state = load();
+  function touch() {
+    if (state.example) { state.example = false; $('example-note').hidden = true; }
+    save();
+  }
+  function blankItem() { return { id: nid(), name: '', price: '', who: [] }; }
+
+  function renderRates() {
+    ['disc', 'vat', 'fb', 'sc'].forEach(function (k) { $('rate-' + k).value = state.rates[k]; });
+  }
+  function renderPeople() {
+    $('people').innerHTML = state.people.map(function (p) {
+      return '<div class="person"><input class="p-name" data-id="' + p.id + '" value="' + esc(p.name) + '" aria-label="Name" maxlength="40" autocomplete="off">' +
+        '<button type="button" class="icon-btn" data-act="rm-person" data-id="' + p.id + '" aria-label="Remove person"' + (state.people.length < 2 ? ' disabled' : '') + '>×</button></div>';
+    }).join('');
+  }
+  function chipsHtml(it) {
+    return state.people.map(function (p) {
+      var on = it.who.indexOf(p.id) !== -1;
+      return '<button type="button" class="chip" data-act="toggle" data-pid="' + p.id + '" aria-pressed="' + on + '">' + esc(p.name || '?') + '</button>';
+    }).join('');
+  }
+  function renderItems() {
+    $('items').innerHTML = state.items.map(function (it) {
+      return '<div class="item" data-item="' + it.id + '">' +
+        '<div class="item-top">' +
+        '<input class="i-name" data-f="name" placeholder="Dish or drink" value="' + esc(it.name) + '" aria-label="Item name" autocomplete="off">' +
+        '<input class="i-price" data-f="price" inputmode="decimal" placeholder="0.00" value="' + esc(it.price) + '" aria-label="Price as printed on the receipt" autocomplete="off">' +
+        '<button type="button" class="icon-btn" data-act="rm-item" aria-label="Remove item">×</button>' +
+        '</div>' +
+        '<div class="who"><span class="who-label">Shared by</span>' + chipsHtml(it) +
+        '<span class="who-quick"><button type="button" class="link" data-act="all">Everyone</button><button type="button" class="link" data-act="none">Clear</button></span></div>' +
+        '<div class="item-note" data-note hidden></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function tableHtml(c) {
+    var cols = [['gross', 'Orders', ''], ['ex', 'Ex VAT', 'bd'], ['d', 'Discount', 'bd'], ['net', 'Net', 'bd'], ['v', 'VAT', 'bd']];
+    if (c.fb > 0) cols.push(['f', 'Local F&amp;B', 'bd']);
+    cols.push(['s', 'Service', 'bd'], ['total', 'Total due', 'tot']);
+    var head = '<tr><th scope="col">Name</th>' + cols.map(function (k) { return '<th scope="col" class="' + k[2] + '">' + k[1] + '</th>'; }).join('') + '</tr>';
+    var body = c.rows.map(function (r) {
+      return '<tr><th scope="row">' + esc(r.p.name || '(no name)') + '</th>' + cols.map(function (k) { return '<td class="' + k[2] + '">' + fmt(r[k[0]]) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    var foot = '<tr><th scope="row">Total</th>' + cols.map(function (k) { return '<td class="' + k[2] + '">' + fmt(c.sum[k[0]]) + '</td>'; }).join('') + '</tr>';
+    return '<table><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table>';
+  }
+
+  // The checks under the amounts table, as plain text. Used for the on-screen notes and the PDF report.
+  function statusItems(c) {
+    var out = [];
+    if (c.unassigned.length) {
+      var names = c.unassigned.map(function (id) {
+        var it = state.items.filter(function (x) { return x.id === id; })[0];
+        return (it && it.name) || 'an unnamed item';
+      }).join(', ');
+      out.push({ warn: true, text: 'Nobody is ticked for ' + names + ', so it is left out of the amounts.' });
+    }
+    var rc = toCents(state.receiptTotal);
+    var refCents = rc || Math.round(c.whole.total * 100);
+    var collCents = Math.round(c.sum.total * 100);
+    var diff = refCents - collCents;
+    var refName = rc ? 'receipt total' : 'whole-bill calculation';
+    if (!collCents) return out;
+    if (diff === 0) {
+      out.push({ warn: false, text: 'Collected ' + fmt(collCents / 100) + ' matches the ' + refName + '.' });
+    } else if (Math.abs(diff) <= Math.max(5, state.people.length)) {
+      out.push({ warn: false, text: 'Collected ' + fmt(collCents / 100) + ' is ' + fmt(Math.abs(diff) / 100) + (diff > 0 ? ' less' : ' more') + ' than the ' + refName + '. That is small enough to be rounding, so the person paying covers it.' });
+    } else {
+      out.push({ warn: true, text: 'Collected ' + fmt(collCents / 100) + ' is ' + fmt(Math.abs(diff) / 100) + (diff > 0 ? ' less' : ' more') + ' than the ' + refName + '. That is more than rounding, so check the prices and the rates.' });
+    }
+    return out;
+  }
+  function statusHtml(c) {
+    return statusItems(c).map(function (n) { return '<div class="pill' + (n.warn ? ' warn' : '') + '"><b>' + (n.warn ? '!' : '✓') + '</b><span>' + esc(n.text) + '</span></div>'; }).join('');
+  }
+
+  // ---- PDF report: full breakdown per person, then every item and who shared it. ----
+  function reportData() {
+    var c = computeBill(state);
+    var dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    var occasion = (state.occasion || '').trim() || 'Team meal';
+    var rates = [];
+    if (c.disc > 0) rates.push('Discount ' + rate(c.disc) + '%');
+    rates.push('VAT ' + rate(c.vat) + '%');
+    if (c.fb > 0) rates.push('Local F&B Tax ' + rate(c.fb) + '%');
+    if (c.sc > 0) rates.push('Service charge ' + rate(c.sc) + '%');
+    var cols = [['gross', 'Orders'], ['ex', 'Ex VAT']];
+    if (c.disc > 0) cols.push(['d', 'Discount'], ['net', 'Net']);
+    if (c.vat > 0) cols.push(['v', 'VAT']);
+    if (c.fb > 0) cols.push(['f', 'Local F&B']);
+    if (c.sc > 0) cols.push(['s', 'Service']);
+    cols.push(['total', 'Total due']);
+    var charges = ['VAT'].concat(c.fb > 0 ? ['Local F&B Tax'] : [], c.sc > 0 ? ['service charge'] : []);
+    var chargeText = charges.length > 1 ? charges.slice(0, -1).join(', ') + ' and ' + charges[charges.length - 1] : charges[0];
+    var method = 'Prices are as printed, VAT included. For each person: price / (1 + VAT) gives the amount before VAT' +
+      (c.disc > 0 ? ', the discount comes off that' : '') + ', then ' + chargeText + (charges.length > 1 ? ' are each' : ' is') +
+      ' worked out on what is left. Shared dishes are split equally, and any odd cent goes to the first person ticked.';
+    var items = [];
+    state.items.forEach(function (it) {
+      var cents = toCents(it.price);
+      if (!cents) return;
+      var who = state.people.filter(function (p) { return it.who.indexOf(p.id) !== -1; }).map(function (p) { return p.name || '(no name)'; });
+      var e = c.each[it.id];
+      items.push([it.name || '(no name)', fmt(cents / 100), who.length ? who.join(', ') : 'Nobody ticked, left out of the amounts', e ? (e.k > 1 ? fmt(e.cents / 100) + ' each' : fmt(e.cents / 100)) : '']);
+    });
+    var rc = toCents(state.receiptTotal);
+    var notes = statusItems(c);
+    if (rc) notes.unshift({ warn: false, text: 'Receipt grand total entered: ' + fmt(rc / 100) + '. Items total as printed (VAT included): ' + fmt(c.allCents / 100) + '.' });
+    else notes.unshift({ warn: false, text: 'Items total as printed (VAT included): ' + fmt(c.allCents / 100) + '. No receipt total was entered.' });
+    var slug = occasion.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'meal';
+    var d = new Date(), iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    return {
+      title: occasion, sub: dateStr + '  |  ' + state.people.length + ' people  |  Total due ' + fmt(c.sum.total),
+      ratesLine: 'Rates on the receipt: ' + rates.join(', '), method: method,
+      people: {
+        cols: [{ label: 'Name' }].concat(cols.map(function (k) { return { label: k[1] }; })),
+        rows: c.rows.map(function (r) { return [r.p.name || '(no name)'].concat(cols.map(function (k) { return fmt(r[k[0]]); })); }),
+        total: ['Total'].concat(cols.map(function (k) { return fmt(c.sum[k[0]]); }))
+      },
+      items: { rows: items }, notes: notes, file: 'team-meal-' + slug + '-' + iso + '.pdf'
+    };
+  }
+  // On claude.ai the page may not start downloads itself: it asks the viewer's app to save the file instead.
+  var dlCap = null, inViewer = !!(window.claude && typeof window.claude.use === 'function');
+  if (inViewer) {
+    window.claude.use('downloads').then(function (d) { dlCap = d || null; }).catch(function () { dlCap = null; });
+  }
+  function makePdf() {
+    var el = $('pdf-status'), rep, blob;
+    try {
+      rep = reportData();
+      blob = new Blob([buildPdf(rep)], { type: 'application/pdf' });
+    } catch (err) {
+      el.textContent = 'Could not make the PDF.';
+      return;
+    }
+    if (dlCap) {
+      el.textContent = 'Saving the PDF report…';
+      dlCap.save({ filename: rep.file, data: blob }).then(function () {
+        el.textContent = 'PDF report saved: ' + rep.file + '.';
+      }, function (e) {
+        var code = e && e.code;
+        el.textContent = code === 'declined' ? 'Not saved.' : code === 'rate_limited' ? 'Wait a moment, then try again.' : 'This view could not save the file. Open the copy of this page on its own website to download the PDF.';
+      });
+      return;
+    }
+    if (inViewer) { el.textContent = 'Saving files is not available in this view. Open the copy of this page on its own website to download the PDF.'; return; }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = rep.file;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
+    el.textContent = 'PDF report made: ' + rep.file + '. Check your Downloads folder.';
+  }
+
+  function buildMessage(c) {
+    var dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    var lines = [(state.occasion || 'Team meal') + ', ' + dateStr];
+    var parts = [], incl = [];
+    if (c.vat > 0) incl.push(rate(c.vat) + '% VAT');
+    if (c.fb > 0) incl.push(rate(c.fb) + '% Local F&B Tax');
+    if (c.sc > 0) incl.push(rate(c.sc) + '% service charge');
+    if (incl.length) parts.push('Includes ' + (incl.length > 1 ? incl.slice(0, -1).join(', ') + ' and ' : '') + incl[incl.length - 1]);
+    if (c.disc > 0) parts.push((parts.length ? 'less ' : 'Less ') + rate(c.disc) + '% discount');
+    if (parts.length) lines.push(parts.join(', '));
+    lines.push('');
+    c.rows.forEach(function (r) { if (r.total > 0) lines.push((r.p.name || '(no name)') + ': ' + fmt(r.total)); });
+    lines.push('Total: ' + fmt(c.sum.total));
+    if (state.note && state.note.trim()) { lines.push(''); lines.push(state.note.trim()); }
+    return lines;
+  }
+
+  function renderResults() {
+    var c = computeBill(state);
+    state.items.forEach(function (it) {
+      var el = document.querySelector('[data-item="' + it.id + '"]');
+      if (!el) return;
+      var bad = c.unassigned.indexOf(it.id) !== -1;
+      el.classList.toggle('warn', bad);
+      var e = c.each[it.id], note = el.querySelector('[data-note]');
+      note.textContent = bad ? 'Tick who shared this, or it is left out.' :
+        (e && e.k > 1 ? e.k + ' sharing, ' + fmt(e.cents / 100) + ' each' + (e.extra ? ' (the first ' + e.extra + ' pay 0.01 more)' : '') : '');
+      note.hidden = !note.textContent;
+    });
+    $('items-total').textContent = fmt(c.allCents / 100);
+    $('table').innerHTML = tableHtml(c);
+    $('table').classList.toggle('show-bd', !!state.breakdown);
+    $('status').innerHTML = statusHtml(c);
+    var lines = buildMessage(c);
+    $('message').value = lines.join('\n');
+    $('message').rows = Math.max(5, lines.length + 1);
+  }
+
+  function renderAll() {
+    renderRates(); renderPeople(); renderItems();
+    $('occasion').value = state.occasion || '';
+    $('note').value = state.note || '';
+    $('receipt').value = state.receiptTotal || '';
+    $('bd').checked = !!state.breakdown;
+    $('example-note').hidden = !state.example;
+    renderResults();
+  }
+
+  function itemOf(el) {
+    var box = el.closest('[data-item]');
+    if (!box) return null;
+    return state.items.filter(function (x) { return x.id === box.getAttribute('data-item'); })[0] || null;
+  }
+  function syncChips(it) {
+    var box = document.querySelector('[data-item="' + it.id + '"]');
+    box.querySelectorAll('.chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', it.who.indexOf(b.getAttribute('data-pid')) !== -1 ? 'true' : 'false');
+    });
+  }
+  function addPerson() {
+    var inp = $('new-person');
+    var name = inp.value.trim() || ('Person ' + (state.people.length + 1));
+    state.people.push({ id: nid(), name: name });
+    inp.value = '';
+    touch(); renderPeople(); renderItems(); renderResults();
+    inp.focus();
+  }
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.hasAttribute('data-rate')) {
+      state.rates[t.getAttribute('data-rate')] = t.value; touch(); renderResults();
+    } else if (t.classList.contains('p-name')) {
+      var p = state.people.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0];
+      if (!p) return;
+      p.name = t.value; touch();
+      document.querySelectorAll('.chip[data-pid="' + p.id + '"]').forEach(function (b) { b.textContent = p.name || '?'; });
+      renderResults();
+    } else if (t.hasAttribute('data-f')) {
+      var it = itemOf(t);
+      if (!it) return;
+      it[t.getAttribute('data-f')] = t.value; touch(); renderResults();
+    } else if (t.id === 'receipt') { state.receiptTotal = t.value; touch(); renderResults(); }
+    else if (t.id === 'occasion') { state.occasion = t.value; touch(); renderResults(); }
+    else if (t.id === 'note') { state.note = t.value; touch(); renderResults(); }
+    else if (t.id === 'bd') { state.breakdown = t.checked; save(); renderResults(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'new-person') { e.preventDefault(); addPerson(); }
+  });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act');
+    var it;
+    if (act === 'toggle') {
+      it = itemOf(b); if (!it) return;
+      var pid = b.getAttribute('data-pid'), i = it.who.indexOf(pid);
+      if (i === -1) it.who.push(pid); else it.who.splice(i, 1);
+      b.setAttribute('aria-pressed', i === -1 ? 'true' : 'false');
+      touch(); renderResults();
+    } else if (act === 'all' || act === 'none') {
+      it = itemOf(b); if (!it) return;
+      it.who = act === 'all' ? state.people.map(function (p) { return p.id; }) : [];
+      syncChips(it); touch(); renderResults();
+    } else if (act === 'add-item') {
+      var n = blankItem(); state.items.push(n); touch(); renderItems(); renderResults();
+      var f = document.querySelector('[data-item="' + n.id + '"] .i-name'); if (f) f.focus();
+    } else if (act === 'rm-item') {
+      it = itemOf(b); if (!it) return;
+      state.items = state.items.filter(function (x) { return x !== it; });
+      if (!state.items.length) state.items.push(blankItem());
+      touch(); renderItems(); renderResults();
+    } else if (act === 'add-person') {
+      addPerson();
+    } else if (act === 'rm-person') {
+      if (state.people.length < 2) return;
+      var id = b.getAttribute('data-id');
+      state.people = state.people.filter(function (p) { return p.id !== id; });
+      state.items.forEach(function (x) { x.who = x.who.filter(function (w) { return w !== id; }); });
+      touch(); renderPeople(); renderItems(); renderResults();
+    } else if (act === 'new-bill') {
+      state.items = [blankItem()]; state.receiptTotal = ''; state.note = ''; state.example = false;
+      save(); renderAll();
+    } else if (act === 'jump') {
+      var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('results-panel').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    }
+  });
+
+  var copyTimer;
+  function flash(msg) {
+    var el = $('copy-status'); el.textContent = msg;
+    clearTimeout(copyTimer); copyTimer = setTimeout(function () { el.textContent = ''; }, 4000);
+  }
+  // ---- Fill the bill from receipt photos. Only where this viewer can send images to Claude. ----
+  var sampleFn = null, imgLimits = null, photoCtl = null, photoDead = false, thumbUrls = [], photoMode = null, msgTarget = 'photo-msg';
+  var READ_PROMPT = [
+    'Read the restaurant receipt in the attached photo(s). Reply with only one JSON object and no other text, in exactly this shape:',
+    '{"items":[{"name":"Truffle parmesan","price":255.60}],"discountPercent":15,"vatPercent":12,"localFbTaxPercent":0.5,"serviceChargePercent":10,"amounts":{"subtotal":null,"discount":291.16,"vat":197.99,"localFbTax":null,"serviceCharge":140.24},"receiptTotal":1988.16,"unclear":""}',
+    'Rules:',
+    '- items: one entry per ordered food or drink line, in the order printed. price is that line\'s amount exactly as printed (the line total when the quantity is more than 1, with the quantity at the start of the name, like "2 x Iced tea"). Leave out subtotal, total, discount, service charge, VAT, local F&B tax, tip, payment and change lines, free modifier lines, and lines that print 0.00.',
+    '- discountPercent, vatPercent, localFbTaxPercent, serviceChargePercent: the percentage the receipt prints for that charge. Use 0 when the receipt clearly has no such line. Use null when the line only prints an amount, or you cannot tell. Never work a percentage out from an amount.',
+    '- amounts: the money amount printed on each of those lines, or null if there is no such line. subtotal is the subtotal before VAT is added (the smaller one, if the receipt prints both a VAT-inclusive and a VAT-exclusive subtotal).',
+    '- receiptTotal: the final amount due as printed, or null.',
+    '- If several photos show overlapping parts of one receipt, list each printed line once.',
+    '- All numbers are plain JSON numbers: no currency symbol, no thousands separator.',
+    '- unclear: a short note on any line or number you could not read with confidence, otherwise an empty string.'
+  ].join('\n');
+
+  function hasFiles() { var f = $('photo-file').files; return !!(f && f.length); }
+  function pill(kind, mark, text) { return '<div class="pill' + (kind ? ' ' + kind : '') + '"><b>' + mark + '</b><span>' + text + '</span></div>'; }
+  function photoMsg(html) { $(msgTarget).innerHTML = html; }
+  function setBusy(on) {
+    $('photo-read').disabled = on || photoDead || !hasFiles();
+    $('photo-file').disabled = on || photoDead;
+    $('photo-stop').hidden = !on;
+  }
+  function clearThumbs() {
+    thumbUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    thumbUrls = [];
+    $('thumbs').innerHTML = '';
+  }
+  function showThumbs() {
+    clearThumbs();
+    var files = Array.prototype.slice.call($('photo-file').files || []);
+    var max = imgLimits ? imgLimits.maxCount : 4;
+    files.slice(0, max).forEach(function (f) {
+      var u = URL.createObjectURL(f); thumbUrls.push(u);
+      var img = document.createElement('img'); img.src = u; img.alt = 'Selected receipt photo';
+      $('thumbs').appendChild(img);
+    });
+    setBusy(false);
+    photoMsg(files.length > max ? pill('warn', '!', 'Only the first ' + max + ' photos are read.') : '');
+  }
+  function applyRead(data) {
+    var raw = data && Array.isArray(data.items) ? data.items : [];
+    var items = [];
+    raw.slice(0, 80).forEach(function (r) {
+      if (!r) return;
+      var price = typeof r.price === 'number' ? r.price : parseFloat(String(r.price).replace(/,/g, ''));
+      if (!isFinite(price) || price <= 0) return;
+      items.push({ id: nid(), name: String(r.name == null ? '' : r.name).trim().slice(0, 60), price: price.toFixed(2), who: [] });
+    });
+    if (!items.length) {
+      photoMsg(pill('warn', '!', 'No items found. Try a closer, flatter photo with the whole price column in view, or type the items in.'));
+      return;
+    }
+    var cents = 0;
+    items.forEach(function (it) { cents += toCents(it.price); });
+    function numOrNull(v) {
+      if (typeof v === 'string') v = parseFloat(v.replace(/[%,\s]/g, ''));
+      return typeof v === 'number' && isFinite(v) ? v : null;
+    }
+    function pctOrNull(v) { v = numOrNull(v); return v !== null && v >= 0 && v <= 100 ? v : null; }
+    var pcts = {
+      disc: pctOrNull(data.discountPercent), vat: pctOrNull(data.vatPercent), sc: pctOrNull(data.serviceChargePercent),
+      // an answer from an older prompt has no F&B field: treat that as "no such tax"
+      fb: data.localFbTaxPercent === undefined ? 0 : pctOrNull(data.localFbTaxPercent)
+    };
+    var am = data.amounts && typeof data.amounts === 'object' ? data.amounts : {};
+    var amts = { subtotal: numOrNull(am.subtotal), discount: numOrNull(am.discount), vat: numOrNull(am.vat), localFbTax: numOrNull(am.localFbTax), serviceCharge: numOrNull(am.serviceCharge) };
+    var derived = deriveRates(cents / 100, pcts, amts, num(state.rates.vat));
+    var missing = [], worked = [];
+    [['disc', 'discount', 'discount'], ['vat', 'VAT', 'VAT'], ['fb', 'Local F&B Tax', 'Local F&B Tax'], ['sc', 'service charge', 'service charge']].forEach(function (m) {
+      var v = pcts[m[0]];
+      if (v === null && derived[m[0]] !== undefined) { v = derived[m[0]]; worked.push(m[1] + ' ' + rate(v) + '%'); }
+      if (v !== null) state.rates[m[0]] = String(+v.toFixed(2));
+      else missing.push(m[1]);
+    });
+    var tot = numOrNull(data.receiptTotal);
+    state.receiptTotal = (tot !== null && tot > 0) ? tot.toFixed(2) : '';
+    state.items = items; state.example = false;
+    save(); renderAll();
+    clearThumbs(); $('photo-file').value = '';
+
+    var out = [pill('', '✓', 'Read ' + items.length + ' item' + (items.length === 1 ? '' : 's') + ' totalling ' + fmt(cents / 100) + '. Check each price against the receipt, then tick who shared each one.')];
+    var rt = toCents(state.receiptTotal) / 100;
+    if (worked.length) out.push(pill('', 'i', 'This receipt prints amounts, not percentages, so the rates were worked out from the amounts: ' + esc(worked.join(', ')) + '. Check them against the receipt.'));
+    if (rt > 0) {
+      var calc = chain(cents / 100, num(state.rates.disc), num(state.rates.vat), num(state.rates.sc), num(state.rates.fb)).total;
+      out.push(Math.abs(calc - rt) <= 0.1
+        ? pill('', '✓', 'These items and rates come to ' + fmt(calc) + ', which matches the receipt total ' + fmt(rt) + '.')
+        : pill('warn', '!', 'These items and rates come to ' + fmt(calc) + ', but the receipt says ' + fmt(rt) + '. A price may be misread, or the receipt works the charges out in a different order. Check both.'));
+    }
+    if (missing.length) out.push(pill('warn', '!', 'Not clear on the receipt, so left as they were: ' + missing.join(', ') + '. Check the rates above.'));
+    if (typeof data.unclear === 'string' && data.unclear.trim()) out.push(pill('warn', '!', (data.via === 'ocr' ? 'Note: ' : data.via === 'paste' ? 'The AI was unsure about: ' : 'Claude was unsure about: ') + esc(data.unclear.trim().slice(0, 300))));
+    if (data.via === 'ocr' && typeof data.raw === 'string' && data.raw.trim()) out.push('<details class="raw"><summary>Show the text the reader saw</summary><pre>' + esc(data.raw.trim()) + '</pre></details>');
+    photoMsg(out.join(''));
+  }
+  function readFailed(e) {
+    var code = e && e.code;
+    if (code === 'cancelled') { photoMsg(''); return; }
+    if (code === 'not_granted' || code === 'sampling_disabled' || code === 'images_unavailable' || code === 'capability_disabled' || code === 'capability_removed' || code === 'not_declared') photoDead = true;
+    var copy = {
+      not_granted: 'Claude is switched off for this page, so photo reading is unavailable. Type the items in instead.',
+      sampling_disabled: 'Claude is not available for this account, so photo reading is unavailable. Type the items in instead.',
+      images_unavailable: 'Photo reading is not available here. Type the items in instead.',
+      rate_limited: 'Too many requests, or your Claude usage limit is reached. Try again in a while.',
+      image_rejected: 'That photo could not be used. Pick a JPEG, PNG, WebP or GIF file.',
+      refused: 'Claude could not read that image. Try a clearer photo.',
+      invalid_json: 'The answer could not be understood. Try again, or take a clearer, closer photo.',
+      session_expired: 'Please sign in to Claude again, then retry.',
+      ocr_load: 'The photo reader could not be loaded. It needs an internet connection the first time. Check the connection and try again, type the items in, or use the paste box below.',
+      ocr_failed: 'The photo could not be read. Try a closer, flatter, well-lit photo, type the items in, or use the paste box below.'
+    }[code] || 'Could not reach Claude. Try again.';
+    photoMsg(pill('warn', '!', copy));
+  }
+  function readPhotos() {
+    if (!hasFiles() || (!sampleFn && photoMode !== 'ocr')) return;
+    var files = Array.prototype.slice.call($('photo-file').files).slice(0, imgLimits ? imgLimits.maxCount : 3);
+    photoCtl = new AbortController();
+    setBusy(true);
+    photoMsg(pill('', '…', 'Reading the receipt. This can take up to a minute.'));
+    var job = photoMode === 'ocr' ? ocrPhotos(files, photoCtl.signal) : sampleFn.json(READ_PROMPT, { images: files, signal: photoCtl.signal, modelTier: 'default', cache: false });
+    job
+      .then(applyRead, readFailed)
+      .catch(function () { photoMsg(pill('warn', '!', 'Something went wrong reading the answer. Type the items in instead.')); })
+      .then(function () { photoCtl = null; setBusy(false); });
+  }
+  $('photo-file').addEventListener('change', showThumbs);
+  $('photo-read').addEventListener('click', readPhotos);
+  $('photo-stop').addEventListener('click', function () { if (photoCtl) photoCtl.abort(); });
+  // ---- Any other host: read the photo on this device with OCR. No Claude, and the photo is never uploaded. ----
+  var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = TESS_URL;
+      s.onload = function () { if (window.Tesseract) resolve(window.Tesseract); else reject(new Error('reader missing')); };
+      s.onerror = function () { reject(new Error('reader not loaded')); };
+      document.head.appendChild(s);
+    });
+  }
+  function ocrPhotos(files, signal) {
+    var worker = null, phase = 'load', idx = 0, stopped = false;
+    function killWorker() { if (worker) { try { worker.terminate(); } catch (e) { /* already gone */ } worker = null; } }
+    var aborted = new Promise(function (resolve, reject) {
+      function onAbort() { stopped = true; killWorker(); reject({ code: 'cancelled' }); }
+      if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort);
+    });
+    var job = loadTesseract().then(function (T) {
+      photoMsg(pill('', '…', 'Preparing the reader. The first time, this downloads the reader software, so it can take a minute.'));
+      return T.createWorker('eng', 1, { logger: function (m) {
+        if (stopped || !m || m.status !== 'recognizing text') return;
+        photoMsg(pill('', '…', 'Reading photo ' + (idx + 1) + ' of ' + files.length + ': ' + Math.round((m.progress || 0) * 100) + '%'));
+      } });
+    }).then(function (w) {
+      worker = w; phase = 'read';
+      if (stopped) { killWorker(); throw { code: 'cancelled' }; }
+      return w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    }).then(function () {
+      var texts = [], chainP = Promise.resolve();
+      files.forEach(function (f, i) {
+        chainP = chainP.then(function () {
+          idx = i;
+          return prepImage(f).then(function (blob) { return worker.recognize(blob); }).then(function (r) { texts.push(r.data.text || ''); });
+        });
+      });
+      return chainP.then(function () { return texts.join('\n'); });
+    }).then(function (text) {
+      killWorker();
+      var out = parseReceiptText(text);
+      out.raw = text;
+      return out;
+    }, function (err) {
+      killWorker();
+      if (err && err.code) throw err;
+      throw { code: phase === 'load' ? 'ocr_load' : 'ocr_failed' };
+    });
+    return Promise.race([job, aborted]);
+  }
+  function enableOcr() {
+    photoMode = 'ocr';
+    $('photo-hint').textContent = 'The photo is read on this device and is never uploaded. The first read downloads the reader software, which can take a minute. Reading a photo is less accurate than reading by eye, so check every price and rate afterwards.';
+    $('photo-file').accept = 'image/*';
+    $('foot').textContent = 'Names and amounts stay in this browser. A receipt photo is read on your device and never uploaded. The reader software comes from a public CDN the first time you use it.';
+    $('photo').hidden = false;
+  }
+  if (!(window.claude && typeof window.claude.use === 'function')) enableOcr();
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('sample').then(function (s) {
+      if (!s) return null;
+      return s.limits().then(function (caps) {
+        if (!caps || !caps.images) return;
+        sampleFn = s; imgLimits = caps.images; photoMode = 'claude';
+        $('photo-file').accept = caps.images.mediaTypes.join(',');
+        $('photo').hidden = false;
+      });
+    }).catch(function () { /* photo reading is not offered here; typing the items still works */ });
+  }
+
+  // ---- Paste a result from any AI chat: the same JSON the Claude reader returns. ----
+  function pasteMsg(html) { $('paste-msg').innerHTML = html; }
+  function pasteFill() {
+    var raw = $('paste-text').value.trim();
+    msgTarget = 'paste-msg';
+    try {
+      if (!raw) { photoMsg(pill('warn', '!', 'Paste the AI answer first.')); return; }
+      var a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+      var data = JSON.parse(a >= 0 && b > a ? raw.slice(a, b + 1) : raw);
+      if (!data || !Array.isArray(data.items)) throw new Error('not the expected shape');
+      ['discountPercent', 'vatPercent', 'localFbTaxPercent', 'serviceChargePercent', 'receiptTotal'].forEach(function (k) {
+        if (typeof data[k] === 'string') { var n = parseFloat(data[k].replace(/[%,\s]/g, '')); data[k] = isFinite(n) ? n : null; }
+      });
+      data.via = 'paste';
+      var before = state.items;
+      applyRead(data);
+      if (state.items !== before) $('paste-text').value = '';
+    } catch (err) {
+      photoMsg(pill('warn', '!', 'That does not look like the answer I expect. Paste the whole JSON block the AI gave you, from the first { to the last }.'));
+    } finally { msgTarget = 'photo-msg'; }
+  }
+  function copyPrompt() {
+    var box = $('paste-prompt');
+    box.value = READ_PROMPT;
+    function fallback() {
+      box.hidden = false; box.rows = 8; box.focus(); box.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      pasteMsg(ok ? pill('', '✓', 'Prompt copied. Paste it into your AI chat with the receipt photo.') : pill('warn', '!', 'The prompt is selected above. Press Ctrl+C (or long-press) to copy it.'));
+    }
+    try {
+      navigator.clipboard.writeText(READ_PROMPT).then(function () { pasteMsg(pill('', '✓', 'Prompt copied. Paste it into your AI chat with the receipt photo.')); }, fallback);
+    } catch (err) { fallback(); }
+  }
+  $('pdf').addEventListener('click', makePdf);
+  $('paste-copy').addEventListener('click', copyPrompt);
+  $('paste-go').addEventListener('click', pasteFill);
+
+  $('copy').addEventListener('click', function () {
+    var box = $('message');
+    function fallback() {
+      box.focus(); box.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      flash(ok ? 'Copied. Paste it in the group chat.' : 'Selected. Press Ctrl+C (or long-press) to copy.');
+    }
+    try {
+      navigator.clipboard.writeText(box.value).then(function () { flash('Copied. Paste it in the group chat.'); }, fallback);
+    } catch (err) { fallback(); }
+  });
+
+  renderAll();
+})();
+</script>
+
+</body>
+</html>
